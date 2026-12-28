@@ -187,8 +187,8 @@ nav .on{color:var(--link);font-weight:700}nav .on svg{fill:var(--tint)}
 <div id="lb" role="dialog" aria-label="Снимка" hidden></div>
 <div id="toast" role="status" hidden></div>
 
-<script src="supabase.js"></script>
-<script src="store.js"></script>
+<script src="supabase.js?2"></script>
+<script src="store.js?2"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -261,7 +261,7 @@ const R={
   const a=notes().filter(n=>n.project===cur),t=a.filter(n=>n.type==='task'&&!n.done),r=a.filter(n=>!t.includes(n));$('pnotes').innerHTML=(t.length?`<h2 class="h" style="margin:28px 0 10px">За вършене</h2>${t.map(n=>card(n,1)).join('')}`:'')+`<h2 style="margin:28px 0 10px">Бележки</h2>`+(r.map(n=>card(n,1)).join('')||'<p class="mute">Още няма.</p>')},
  note(){const n=N.get(cur);if(!n)return;const act=document.activeElement;
   if(act!==$('nt'))$('nt').value=n.title;grow($('nt'));if(act!==$('nb')&&!sv)$('nb').value=n.body;if(act!==$('ng'))$('ng').value=(n.tags||[]).join(', ');
-  $('np').innerHTML=pOpts(n.project,'Без проект');$('nk').innerHTML=opts(Object.entries(TY),n.type);$('nv').hidden=editing;$('ne').hidden=!editing;$('nedit').textContent=editing?'Готово':'Редактирай';
+  $('np').innerHTML=pOpts(n.project,'Без проект');$('nk').innerHTML=opts(Object.entries(TY),n.type);$('nv').hidden=editing;$('ne').hidden=!editing;$('nedit').textContent=editing?'Запази':'Редактирай';
   $('ni').innerHTML=pics(n)+(reading.has(n.id)?'<p class="mute" style="margin-top:8px">Чета снимката…</p>':n.ocr?`<details style="margin-top:10px" open><summary>Какво има на снимката</summary><div class="md">${md(n.ocr)}</div></details>`:'');$('nv').innerHTML=md(n.body,1)||(im(n).length?'':'<p class="mute">Празна бележка.</p>');$('npin').textContent=n.pinned?'Откачи':'Закачи';$('ndone').textContent=n.done?'Върни като активна':'Приключена';
   $('nl').innerHTML=opts([['','Свържи с бележка…'],...notes().filter(x=>x.id!==n.id).map(x=>[x.id,x.title])],'');
   $('nm').textContent=`Записана ${low(when(n.created))} в ${clock(n.created)}`+(n.src==='voice'?', с глас':n.src==='photo'?', от снимка':n.src==='chat'?', от разговор':n.src==='seed'?', пренесена от работата с Claude':'');
@@ -276,10 +276,10 @@ let rq=0;const refresh=()=>{cancelAnimationFrame(rq);rq=requestAnimationFrame(()
 function go(h){if(location.hash==='#'+h)return route();try{location.hash=h}catch{}if(location.hash!=='#'+h)route(h)}
 function route(h){h=typeof h==='string'?h:location.hash.slice(1)||'today';let v=h,id=null;if(/^n-/.test(h)){v='note';id=h.slice(2)}else if(/^p-/.test(h)){v='project';id=h.slice(2)}if(!$('v-'+v))v='today';
  if(loaded&&id&&!(v==='note'?N:P).has(id)){v=v==='note'?'notes':'projects';id=null}
- flush();stopV();tts?.stop?.();shut();if(v==='note'&&cur!==id){editing=pend===id;pend=null}if(view&&view!=='note')prev=view==='project'?'p-'+cur:view;
+ flush();stopV();shut();{const o=view==='note'&&cur!==id&&!V&&!hearing&&!lastRec&&N.get(cur);if(o&&o.title==='Нова бележка'&&!o.body.trim()&&!im(o).length){N.delete(o.id);write('notes/'+o.id,'delete')}}if(v==='note'&&cur!==id){editing=pend===id;pend=null}if(view&&view!=='note')prev=view==='project'?'p-'+cur:view;
  const ch=view!==v||cur!==id;view=v;cur=id;document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);const tab={note:'notes',project:'projects'}[v]||v;document.querySelectorAll('nav button').forEach(b=>{b.classList.toggle('on',b.dataset.h===tab);b.dataset.h===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
  if(ch)$('main').scrollTop=0;R[v]();if(v==='note'&&editing)$('nb').focus()}
-let pend=null;addEventListener('hashchange',route);
+let pend=null,hearing=0,lastRec=null;addEventListener('hashchange',route);
 
 /* note editing, saved while typing */
 let sv=0,oldT=null;
@@ -342,7 +342,20 @@ function micUI(){document.querySelectorAll('.mic').forEach(b=>{const on=V&&V.t==
 function put(){if(!V)return;const e=$(V.t),s=(V.base+V.fin+(V.part?' '+V.part:'')).replace(/ {2,}/g,' ');e.value=V.base?s:s.trimStart();e.scrollTop=e.scrollHeight;e.dispatchEvent(new Event('input',{bubbles:true}))}
 function endV(){if(!V)return;put();const v=V;V=null;micUI();if(!(v.fin+v.part).trim()){if(v.send)toast('Не чух нищо. Опитай пак.');return}if(v.t==='capt'){voiced=true;if(v.send)capture()}else if(v.t==='ci'&&v.send)send()}
 function keys(t){$(t).focus();toast('Натисни микрофона на клавиатурата и говори. После „Запази“.')}
-function startV(t){const b=$(t).value;V={t,base:b&&!/\s$/.test(b)?b+' ':b,fin:'',part:'',want:true,send:false};micUI();
+const HE={login:'Влез отново: „Настройки“, „Изход“.',limit:'Стигна дневния лимит за глас. Утре пак.',no_key:'Липсва ключът за разпознаване.',empty:'Записът е празен. Опитай пак.'};
+async function recV(t){if(hearing)return toast('Изчакай, разпознавам предишния запис.');
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return keys(t);const v=V={t,note:t==='nb'?cur:null,mr:null,chunks:[],at:0};micUI();$('capst').textContent='Пускам микрофона…';
+ let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){if(V===v)V=null;micUI();return toast(e.name==='NotAllowedError'?'Микрофонът е забранен. Разреши го и опитай пак.':'Микрофонът не тръгна. Опитай пак.')}
+ if(V!==v){st.getTracks().forEach(x=>x.stop());return}
+ const type=['audio/mp4','audio/webm'].find(x=>MediaRecorder.isTypeSupported?.(x));v.mr=new MediaRecorder(st,{...(type&&{mimeType:type}),audioBitsPerSecond:32000});v.mr.ondataavailable=e=>e.data.size&&v.chunks.push(e.data);
+ v.mr.onstop=()=>{st.getTracks().forEach(x=>x.stop());clearInterval(v.iv);if(V===v)V=null;micUI();const b=new Blob(v.chunks,{type:(v.mr.mimeType||type||'audio/mp4').split(';')[0]}),sec=(Date.now()-v.at)/1000;if(sec<.7)return toast('Много кратко. Натисни, говори и натисни пак.');lastRec={b,sec,t:v.t,note:v.note};hear()};
+ v.mr.start();v.at=Date.now();const show=()=>{const s=Math.floor((Date.now()-v.at)/1000),m=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;if(v.t==='capt')$('capst').textContent=`Записвам ${m}. Натисни пак, за да запазя.`;else if(s%5===0||s<2)toast(`Записвам ${m}. Натисни пак за край.`);if(s>=295)stopV(true)};show();v.iv=setInterval(show,1000)}
+async function hear(){const x=lastRec;if(!x||hearing)return;hearing=1;$('capst').textContent='Разпознавам какво каза…';if(x.t!=='capt')toast('Разпознавам какво каза…');
+ try{const t=await Mozak.hear(x.b,x.sec);lastRec=null;hearing=0;micUI();if(!t)return toast('Не чух думи в записа. Опитай пак.');
+  if(x.t==='capt'){$('capt').value=($('capt').value.trim()+' '+t).trim();ls.set('cap',$('capt').value);voiced=true;capture()}
+  else{const n=N.get(x.note);if(!n)return;const open=view==='note'&&cur===x.note;if(open)flush();const b=((open?$('nb').value:n.body).trimEnd()+' '+t).trim(),d={body:b,updated:Date.now()};if(n.title==='Нова бележка')d.title=firstLine(b);if(open)$('nb').value=b;upd(x.note,d);refresh();toast('Записано.')}}
+ catch(e){hearing=0;micUI();toast(HE[e.code]||'Не успях да го разпозная. Записът е запазен.',HE[e.code]?'':'Опитай пак',hear)}}
+function startV(t){return Mozak.voice?recV(t):keys(t);const b=$(t).value;V={t,base:b&&!/\s$/.test(b)?b+' ':b,fin:'',part:'',want:true,send:false};micUI();
  if(dict){V.d=1;dict.start({language:'bg'}).catch(e=>{V=null;micUI();if(e.code==='unavailable'){dict=null;toast('Натисни микрофона още веднъж.')}else if(e.code==='not_granted')keys(t);else if(e.code!=='stopped')toast('Микрофонът не тръгна. Опитай пак.')});return}
  if(!SR||ls.get('nosr')==='1'){V=null;micUI();return keys(t)}listen(V)}
 function listen(v){let got=false,bad='';const r=new SR();v.r=r;r.lang='bg-BG';r.interimResults=true;r.continuous=!droid;const start=v.fin;
@@ -350,7 +363,7 @@ function listen(v){let got=false,bad='';const r=new SR();v.r=r;r.lang='bg-BG';r.
  r.onerror=e=>{bad=e.error};
  r.onend=()=>{if(V!==v)return;v.fin+=v.part?' '+v.part:'';v.part='';if(/not-allowed|service|audio-capture/.test(bad)){V=null;micUI();ls.set('nosr','1');return keys(v.t)}v.idle=got?0:(v.idle||0)+1;if(v.want&&v.idle<3&&!/network|aborted|language/.test(bad)){try{return listen(v)}catch{}}endV()};
  try{r.start()}catch{V=null;micUI();keys(v.t)}}
-function stopV(send){const v=V;if(!v)return;v.want=false;v.send=!!send;if(v.d)dict?.stop().then(()=>V===v&&endV(),()=>V===v&&endV());else try{v.r.stop();setTimeout(()=>V===v&&endV(),1800)}catch{endV()}}
+function stopV(send){const v=V;if(!v)return;if('mr' in v){if(v.mr?.state==='recording')v.mr.stop();else if(!v.mr)V=null;micUI();return}v.want=false;v.send=!!send;if(v.d)dict?.stop().then(()=>V===v&&endV(),()=>V===v&&endV());else try{v.r.stop();setTimeout(()=>V===v&&endV(),1800)}catch{endV()}}
 
 /* chat with Claude about the notes */
 const err=e=>({not_granted:'Claude няма разрешение тук. Разреши го от менюто на страницата.',rate_limited:'Стигна лимита за момента. Опитай по-късно.',session_expired:'Влез отново в Claude.',refused:'Claude не можа да отговори на това.',sampling_disabled:'Claude не е наличен за този профил.'}[e?.code]||'Нещо прекъсна. Опитай пак.');
@@ -426,7 +439,7 @@ const A={async logout(){flush();await Mozak.out();location.reload()},photo(){pho
  pask(d){const p=cur,k=+d.k;fresh(p);if(k===2)go('chat');else send(k?`Какво следва по „${pname(p)}“? Дай ми до 3 конкретни стъпки.`:`Припомни ми докъде сме с „${pname(p)}“.`)},
  more(){shown+=80;R.notes()},seen(d){upd(d.i,{seen:Date.now()});R.today()},tdone(d){upd(d.i,{done:true});R.today();toast('Готово.','Върни',()=>{upd(d.i,{done:false});refresh()})},
  brief(){fresh('');send(SUG[0])},copyall(){copy(notes().map(n=>`# ${n.title}\n${new Date(n.created).toLocaleDateString('bg-BG')}, ${pname(n.project)}, ${TY[n.type]||''}${n.tags?.length?', '+n.tags.map(t=>'#'+t).join(' '):''}\n\n${all(n)}`).join('\n\n---\n\n'))},
- edit(){if(V)stopV();sv=sv||1;flush();editing=!editing;R.note();if(editing)$('nb').focus()},pin(){upd(cur,{pinned:!N.get(cur).pinned});R.note()},ndone(){upd(cur,{done:!N.get(cur).done});R.note()},
+ edit(){if(V)stopV();sv=sv||1;flush();editing=!editing;const n=N.get(cur);if(!editing&&n.title==='Нова бележка'&&n.body.trim())upd(cur,{title:firstLine(n.body)});R.note();if(editing)$('nb').focus();else toast('Записано.')},pin(){upd(cur,{pinned:!N.get(cur).pinned});R.note()},ndone(){upd(cur,{done:!N.get(cur).done});R.note()},
  nask(){const n=N.get(cur);fresh(n.project);$('ci').value=`За [[${n.title}]]: `;go('chat');$('ci').focus()},resort(){flush();sort(cur,1)},
  del(){flush();const{id,...n}=N.get(cur);N.delete(id);write('notes/'+id,'delete');go('notes');const t=setTimeout(()=>im(n).forEach(i=>assets?.delete(i).catch(()=>{})),8000);toast('Изтрита.','Върни',()=>{clearTimeout(t);N.set(id,{...n,id});write('notes/'+id,'set',n);refresh()})},
  wl(d){const n=byTitle(d.w);if(n)return go('n-'+n.id);toast('Няма такава бележка.','Създай я',()=>{const{id}=addNote({title:d.w,sorted:true,project:view==='note'?N.get(cur)?.project||'':chat.scope});pend=id;go('n-'+id)})},

@@ -84,5 +84,14 @@ const Mozak = (() => {
     };
   });
   window.claude = { use: async n => n === 'db' ? (await signed, db) : n === 'assets' ? (await signed, assets) : null };
-  return { url, out: async () => { try { localStorage.removeItem(ck()) } catch {} await sb.auth.signOut({ scope: 'local' }) } };
+  /* глас: записът отива до собствената функция mozak-voice, връща се текст */
+  async function hear(blob, sec) {
+    const { data } = await sb.auth.getSession(); if (!data.session) throw { code: 'login' };
+    let r, j; const c = new AbortController(), t = setTimeout(() => c.abort(), 100000);
+    try { r = await fetch(`${URL_}/functions/v1/mozak-voice?seconds=${Math.ceil(sec)}`, { method: 'POST', signal: c.signal, headers: { authorization: 'Bearer ' + data.session.access_token, apikey: KEY, 'content-type': blob.type }, body: blob }); j = await r.json() }
+    catch { throw { code: 'net' } } finally { clearTimeout(t) }
+    if (!r.ok) throw { code: j?.error || 'net' };
+    return j.text;
+  }
+  return { url, hear, voice: false /* става true, когато mozak-voice е качена */, out: async () => { try { localStorage.removeItem(ck()) } catch {} await sb.auth.signOut({ scope: 'local' }) } };
 })();
