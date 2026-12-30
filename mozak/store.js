@@ -52,7 +52,7 @@ const Mozak = (() => {
     const ids = [...ask]; ask = new Set(); if (!ids.length || !uid) return;
     const { data } = await sb.storage.from('mozak').createSignedUrls(ids.map(file), WEEK);
     (data || []).forEach((d, n) => d.signedUrl && links.set(ids[n], { u: d.signedUrl, till: Date.now() + (WEEK - 3600) * 1000 }));
-    document.querySelectorAll('img[data-b]').forEach(e => { const l = links.get(e.dataset.b); if (l && e.getAttribute('src') !== l.u) { e.classList.remove('bad'); e.src = l.u } });
+    document.querySelectorAll('[data-b]').forEach(e => { const l = links.get(e.dataset.b); if (l && e.getAttribute('src') !== l.u) { e.classList.remove('bad'); e.src = l.u } });
   }
   const assets = {
     async upload(b) {
