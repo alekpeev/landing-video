@@ -93,5 +93,6 @@ const Mozak = (() => {
     if (!r.ok) throw { code: j?.error || 'net' };
     return j.text;
   }
-  return { url, hear, voice: false /* става true, когато mozak-voice е качена */, out: async () => { try { localStorage.removeItem(ck()) } catch {} await sb.auth.signOut({ scope: 'local' }) } };
+  const file_ = async i => { const { data, error } = await sb.storage.from('mozak').download(file(i)); if (error) throw { code: 'net' }; return data };
+  return { url, file: file_, hear, voice: false /* става true, когато mozak-voice е качена */, out: async () => { try { localStorage.removeItem(ck()) } catch {} await sb.auth.signOut({ scope: 'local' }) } };
 })();
